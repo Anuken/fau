@@ -108,10 +108,6 @@ proc isLinearFilterable*(format: Format): bool =
   format.isColor and not format.isIntegerFormat and (not isGlES or format.baseType != GlFloatV or supportsFloatLinearExt())
 
 proc `=destroy`*(buffer: var FramebufferObj) =
-  for tex in buffer.textureAttachments:
-    if tex != nil:
-      `=destroy`(tex)
-
   for rb in buffer.renderbuffers:
     if rb != 0 and glInitialized:
       glDeleteRenderbuffer(rb)
@@ -119,6 +115,13 @@ proc `=destroy`*(buffer: var FramebufferObj) =
   if buffer.handle != 0 and glInitialized:
     glDeleteFramebuffer(buffer.handle)
     buffer.handle = 0
+
+  `=destroy`(buffer.formats)
+  `=destroy`(buffer.renderbuffers)
+  `=destroy`(buffer.texture)
+  `=destroy`(buffer.depthTexture)
+  `=destroy`(buffer.stencilTexture)
+  `=destroy`(buffer.textureAttachments)
 
 #accessors; read-only
 proc size*(buffer: Framebuffer): Vec2i {.inline.} = buffer.size
