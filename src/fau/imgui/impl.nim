@@ -13,8 +13,6 @@ proc imvec2*(x, y: float32): ImVec2 = ImVec2(x: x, y: y)
 proc `or`*(f1, f2: ImguiWindowFlags): ImguiWindowFlags = ((f1.int32) or (f2.int32)).ImguiWindowFlags
 proc `or`*(f1, f2: ImGuiColorEditFlags): ImGuiColorEditFlags = ((f1.int32) or (f2.int32)).ImGuiColorEditFlags
 
-const uiScaleFactor = 1f
-
 proc igInputFloat2*(label: cstring, v: var Vec2, format: cstring = "%g", flags: ImGuiInputTextFlags = 0.ImGuiInputTextFlags): bool {.discardable, inline} =
   var arr = [v.x, v.y]
   result = igInputFloat2(label, arr, format, flags)
@@ -119,6 +117,8 @@ var
   initialized = false
   changeCursor = true
   iniFile: string
+  pixelScale = 1f
+  fontLoader: proc()
 
 proc mapKey(key: KeyCode): ImGuiKey =
   #TODO: number and numpad keys?
@@ -282,11 +282,27 @@ proc createRenderer(font: static string, fontSize: float32) =
 
   mesh = newMesh[IVert](update = false, indexed = true)
 
+## Framebuffer pixels per imgui unit: 2 on Retina displays with `hidpi` on, 1 otherwise.
+proc imguiPixelScale*(): float32 = pixelScale
+
+proc updatePixelScale(): bool =
+  when declared(getWindowSize):
+    let window = getWindowSize()
+    if window.x > 0 and window.y > 0:
+      let scale = max(fau.size.x / window.x.float32, 1f)
+      if scale != pixelScale:
+        pixelScale = scale
+        return true
+
 proc imguiUpdateFau =
   let io = igGetIO()
 
-  io.displaySize = fau.size / uiScaleFactor
-  io.displayFramebufferScale = vec2(uiScaleFactor)
+  #fonts are rasterized for the pixel scale, so they must be rebuilt (before the frame starts) when it changes
+  if updatePixelScale() and fontLoader != nil:
+    fontLoader()
+
+  io.displaySize = fau.size / pixelScale
+  io.displayFramebufferScale = vec2(pixelScale)
 
   io.deltaTime = max(fau.rawDelta.float32, 0.001f)
 
@@ -295,7 +311,7 @@ proc imguiUpdateFau =
   io.addKeyEvent(Alt, keyLAlt.down or keyRAlt.down)
   io.addKeyEvent(Super, keyLsuper.down or keyRsuper.down)
 
-  io.addMousePosEvent(fau.mouse.x/uiScaleFactor, (fau.size.y - 1f - fau.mouse.y)/uiScaleFactor)
+  io.addMousePosEvent(fau.mouse.x / pixelScale, (fau.size.y - 1f - fau.mouse.y) / pixelScale)
 
   if changeCursor and io.wantCaptureMouse:
     let cursor = igGetMouseCursor()
@@ -362,11 +378,13 @@ proc imguiRenderFau =
         
         indexBufferOffset += pcmd.elemCount.int
 
-proc imguiInitFau*(useCursor = true, theme: proc() = nil, font: static string = "", fontSize = 22f) =
+## `fonts`, if set, loads the fonts in place of `font`, at init and whenever imguiPixelScale changes.
+proc imguiInitFau*(useCursor = true, theme: proc() = nil, font: static string = "", fontSize = 22f, fonts: proc() = nil) =
   if initialized: return
 
   initialized = true
   changeCursor = useCursor
+  fontLoader = fonts
 
   let context = igCreateContext()
   let io = igGetIO()
@@ -404,6 +422,10 @@ proc imguiInitFau*(useCursor = true, theme: proc() = nil, font: static string = 
   cursors[ImGuiMouseCursor.NotAllowed.int] = newCursor(cursorNotAllowed)
 
   createRenderer(font, fontSize)
+
+  discard updatePixelScale()
+  if fonts != nil:
+    fonts()
 
   io.setClipboardTextFn = igGlfwSetClipboardText
   io.getClipboardTextFn = igGlfwGetClipboardText

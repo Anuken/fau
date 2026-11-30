@@ -156,12 +156,15 @@ type FauInitParams* = object
   appName*: string
   #capitalized full application name, usually just the window title
   appTitle*: string
+  #whether to use a full-resolution framebuffer on high-DPI (e.g. Retina) displays; fau.size is then in pixels, not window units
+  hidpi*: bool
 
 proc initParams*(size = vec2i(800, 600), title = "frog", maximize = true, floating = false, depth = false, undecorated = false, transparent = false,
-  mousePassthrough = false, clearColor = colorClear, appName = "", appTitle = title): FauInitParams =
+  mousePassthrough = false, clearColor = colorClear, appName = "", appTitle = title, hidpi = false): FauInitParams =
   FauInitParams(
     size: size, title: title, maximize: maximize, depth: depth, floating: floating, undecorated: undecorated,
     transparent: transparent, mousePassthrough: mousePassthrough, clearColor: clearColor, appName: if appName.len == 0: title else: appName, appTitle: title,
+    hidpi: hidpi,
   )
 
 #Hold all the graphics state.

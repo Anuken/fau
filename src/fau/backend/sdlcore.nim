@@ -250,8 +250,11 @@ proc processEvents() =
     of EventQuit:
       running = false
 
-    of EventWindowResized:
-      fireFauEvent(FauEvent(kind: feResize, size: vec2i(event.window.data1.int, event.window.data2.int)))
+    of EventWindowResized, EventWindowPixelSizeChanged:
+      #the event's size is in window units; fau.size is in pixels
+      var width, height: cint
+      if window.getWindowSizeInPixels(width, height):
+        fireFauEvent(FauEvent(kind: feResize, size: vec2i(width.int, height.int)))
 
     of EventMouseMotion:
       fireFauEvent(FauEvent(kind: feDrag, dragPos: fixMouse(event.motion.x, event.motion.y)))
@@ -401,6 +404,7 @@ proc initCore*(loopProc: proc(), initProc: proc() = (proc() = discard), params: 
   if params.maximize: flags = flags or WindowMaximized
   if params.undecorated: flags = flags or WindowBorderless
   if params.transparent: flags = flags or WindowTransparent
+  if params.hidpi: flags = flags or WindowHighPixelDensity
 
   window = createWindow(params.title.cstring, params.size.x.cint, params.size.y.cint, flags)
   if window == nil:

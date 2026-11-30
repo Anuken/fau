@@ -9,4 +9,4 @@ else:
 when defined(Windows):
   --l:"-static"
 
-  switch("passL", "-static-libstdc++ -static-libgcc")
+switch("passL", "-static-libstdc++ -static-libgcc")
